@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:15
+    container_name: postgres_logistica
+    restart: always
+    environment:
+      POSTGRES_USER: user_logistica
+      POSTGRES_PASSWORD: senha_forte_123
+      POSTGRES_DB: db_logistica
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata_logistica:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis_logistica
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data_logistica:/data
+    command: redis-server --appendonly yes
+    restart: unless-stopped
+
+  api:
+    build: .
+    container_name: api_logistica_v2
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - redis
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql://user_logistica:senha_forte_123@db:5432/db_logistica
+      - REDIS_HOST=redis
+    restart: always
+
+  worker:
+    build: .
+    container_name: worker_logistica_v2
+    command: python worker.py
+    depends_on:
+      - redis
+    env_file:
+      - .env
+    environment:
+      - REDIS_HOST=redis
+    restart: always
+
+volumes:
+  pgdata_logistica:
+  redis_data_logistica:
